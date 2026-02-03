@@ -1,0 +1,56 @@
+# docker-compose.override.yml - Secure Production Configuration
+#
+# Instructions:
+# 1. Run: ./scripts/generate-secrets.sh to generate secure passwords
+# 2. Replace <REPLACE_WITH_*> placeholders with actual values
+# 3. Rename this file to: docker-compose.override.yml
+# 4. Start services: docker compose down && docker compose up -d
+
+services:
+  # LibreChat API - Mount librechat.yaml
+  api:
+    volumes:
+      - type: bind
+        source: ./librechat.yaml
+        target: /app/librechat.yaml
+        read_only: true
+    environment:
+      # Update MongoDB connection string with auth
+      - MONGO_URI=mongodb://librechat_admin:<REPLACE_WITH_MONGO_PASSWORD>@mongodb:27017/LibreChat?authSource=admin
+
+  # MongoDB - Enable Authentication
+  mongodb:
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: librechat_admin
+      MONGO_INITDB_ROOT_PASSWORD: <REPLACE_WITH_MONGO_PASSWORD>
+    command: mongod --auth
+
+  # PostgreSQL - Secure Credentials
+  vectordb:
+    environment:
+      POSTGRES_DB: librechat_vectors
+      POSTGRES_USER: librechat_rag
+      POSTGRES_PASSWORD: <REPLACE_WITH_POSTGRES_PASSWORD>
+
+  # RAG API - Update DB connection
+  rag_api:
+    environment:
+      - DB_HOST=vectordb
+      - DB_PORT=5432
+      - DB_USER=librechat_rag
+      - DB_PASSWORD=<REPLACE_WITH_POSTGRES_PASSWORD>
+      - DB_NAME=librechat_vectors
+
+  # Optional: Redis for caching and session storage
+  # Uncomment to enable
+  # redis:
+  #   container_name: chat-redis
+  #   image: redis:7-alpine
+  #   restart: always
+  #   command: redis-server --requirepass <REPLACE_WITH_REDIS_PASSWORD>
+  #   volumes:
+  #     - redis_data:/data
+
+# Uncomment if using Redis
+# volumes:
+#   redis_data:
